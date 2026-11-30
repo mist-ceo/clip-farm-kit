@@ -135,7 +135,7 @@ def snap(folder, a, b):
     if nxt:
         end = min(end, nxt[0][0] - 0.05)
     prev = [w for w in words if w[1] <= first[0] + 0.01 and w is not first]
-    start = max(first[0] - 0.15, prev[-1][1] if prev else 0, 0)
+    start = max(first[0] - 0.15, min(prev[-1][1], first[0]) if prev else 0, 0)
     return start, end
 
 
@@ -174,6 +174,34 @@ def person_center_x(src, a, b):
         if len(p) >= 5 and p[1] != "none":
             xs.append((float(p[1]) + float(p[3])) / 2)
     return sorted(xs)[len(xs) // 2] if xs else 0.5
+
+
+def _heard(src, t0, dur):
+    """Words whisper hears in src from t0 for dur seconds, normalised."""
+    with tempfile.TemporaryDirectory() as tmp:
+        wav = os.path.join(tmp, "a.wav")
+        run(["ffmpeg", "-v", "error", "-y", "-ss", f"{max(t0, 0):.3f}", "-t", f"{dur:.3f}", "-i", src, "-ac", "1", "-ar", "16000", wav])
+        r = subprocess.run(["whisper-cli", "-m", MODEL, "-f", wav, "-nt", "-np"], capture_output=True, text=True)
+    return [x for x in (re.sub(r"[^a-z0-9']", "", w.lower()) for w in r.stdout.split()) if x]
+
+
+def verify_edges(folder, src, a, b):
+    """Listen to the first 3 s of the cut. If the first word picked is not among the first 4 words heard, it got
+    clipped: start 0.1 s earlier and listen again, up to 0.5 s. Never moves the start later (whisper is noisy on
+    3 s windows, a lone "so" before the first word is harmless, a missing word is not)."""
+    wp = os.path.join(folder, "words.json")
+    if not os.path.exists(wp):
+        return a, b, ""
+    norm = lambda t: re.sub(r"[^a-z0-9']", "", t.lower())
+    inside = [x for x in (norm(w[2]) for w in json.load(open(wp)) if w[0] >= a - 0.05 and w[1] <= b + 0.05) if x]
+    if len(inside) < 3:
+        return a, b, ""
+    for i in range(6):
+        if inside[0] in _heard(src, a, 3.0)[:4]:
+            return a, b, ""
+        if i < 5:
+            a -= 0.1
+    return a + 0.5, b, "the first word may be clipped"
 
 
 def hook_lines(text):
@@ -279,8 +307,9 @@ def cut(args):
     review, made = [f"# Clips from {os.path.basename(folder)}\n\nSplit test: alternate the looks across different clips (crop one day, fit the next), then compare after 2 weeks. Never post the same clip twice.\n"], []
     for n, p in enumerate(picks, 1):
         a, b = snap(folder, float(p["start"]), float(p["end"]))
+        a, b, edge = verify_edges(folder, src, a, b)
         name = f"{n:02d}-{slug(p['title'])}"
-        notes = []
+        notes = [f"edges: {edge}"] if edge else []
         with tempfile.TemporaryDirectory() as tmp:
             for lay in layouts:
                 os.makedirs(os.path.join(folder, "clips", lay), exist_ok=True)
