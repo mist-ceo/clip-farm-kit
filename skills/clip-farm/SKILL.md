@@ -16,7 +16,8 @@ Helper: `python3 ~/.claude/skills/clip-farm/scripts/clip_farm.py`. Work folder: 
   profile.md        channel link, IG handle, what the coach teaches, who it's for, words he uses (written once at first run)
   <video_id>/
     source.mp4      the downloaded video
-    transcript.txt  [start-end] text, one line per spoken segment
+    transcript.txt  [start-end] text, one line per sentence (or 40 words when the speaker doesn't pause)
+    words.json      every word with its exact start and end
     picks.json      the clips you chose (you write this)
     clips/crop/     full screen 9:16 versions
     clips/fit/      full frame versions, hook above, captions under
@@ -35,7 +36,7 @@ Ask in one message: the YouTube channel link, the coach's Instagram handle, and 
 ## Each run
 
 1. **Pull.** `clip_farm.py pull <link> --handle <handle> --latest 4` (or the one video they sent). Downloads are slow, run it in the background and tell the user it's downloading.
-2. **Pick.** Read the whole `transcript.txt` and write `picks.json` next to it, 3 to 6 clips per video. Rules below.
+2. **Pick.** Read the whole `transcript.txt` and choose 3 to 6 moments per video (rules below). For each one, get the exact times with `clip_farm.py find <video folder> "first words of the clip"` and `find ... "last words of the clip"`: the start is the first word's start, the end is the last word's end. Write `picks.json`. The cut snaps to word boundaries on its own.
 3. **Cut.** `clip_farm.py cut <video folder>` renders both versions of every clip.
 4. **Look.** Open `sheet.jpg` and check every row: the person is in frame on the crop version, the hook reads, captions sit clear of the face, nothing important is cut off. Read `review.md`: any line under "Check these caption moments" means play that clip at that second and confirm the words match the voice. Fix and re-cut what's wrong.
 5. **Hand off.** Show the user the review sheet path and the list: hook, length, both file paths per clip. Remind them of the split test: alternate the looks across different clips (crop one day, fit the next, same time of day, swap the next week), then compare average views and comments per look after 2 weeks and keep the winner. Never post the same clip twice. Nothing gets posted from here.
@@ -50,13 +51,13 @@ Read the channel link from `profile.md`, run `pull <channel> --handle <handle> -
 - **Starts on the strongest line.** A claim, a callout or a question. Never on setup, "so", "um" or a greeting.
 - **Ends on the payoff.** Cut right after the point lands, on a sentence end. No sign-off, no "subscribe", no "link in the description".
 - **30 to 90 seconds.** Longer explanations do well, but every second has to earn its place.
-- **Cut on the segment times** in `transcript.txt`, with 0.15 s of air before the first word. Never mid word.
+- **Cut on words, not on transcript lines.** Lines can split a sentence. Use `find` for the first and last words, and check the 4 words before the start are not part of the same sentence (no "and so", "but" or "because" left hanging).
 - **One idea per clip.** Two ideas means two clips.
 - **Playing examples** are fine when the talk right before sets them up inside the same clip.
 
 ## Hook rules (every clip has one, it shows for the whole clip)
 
-- 3 to 9 words, the reason to keep watching, in the coach's words.
+- 3 to 8 words, fits on 2 lines (the cut refuses longer ones), the reason to keep watching, in the coach's words.
 - Call out the viewer or name the result: "Stop sliding around to find the note", "Why you still can't play by ear", "The 5 chord has one note that gives it away".
 - No commas, no full stop, no emojis, no hashtags. Question marks are fine.
 - Never promise something the clip doesn't deliver.
