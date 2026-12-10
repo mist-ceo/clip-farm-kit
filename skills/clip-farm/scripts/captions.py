@@ -82,7 +82,7 @@ for w in words:
 WEAK = {"the", "a", "an", "of", "to", "and", "my", "your", "in", "on", "at", "for", "their", "his", "but", "so", "that", "i", "you", "is", "with"}
 font = ImageFont.truetype(FONT, PX)
 MAXW = W - 96
-def screen(t): return re.sub(r"[.,!;:\"]+", "", t).replace("\u2014", " ").strip()
+def screen(t): return re.sub(r"(?<!\d)[.,!;:\"]+|[.,!;:\"]+(?!\d)", "", t).replace("\u2014", " ").strip()
 def text_of(p): return " ".join(screen(x["t"]) for x in p)
 runs, cur = [], []
 for k, w in enumerate(words):
